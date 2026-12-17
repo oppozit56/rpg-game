@@ -919,7 +919,7 @@ const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a2a35, roughness: 0.9
 const wallHeight = 5;
 const wallThickness = 0.5;
 const roomSize = 15;
-[[-roomSize, 0, 0, wallHeight, wallSize = roomSize * 2, wallThickness],
+[[-roomSize, 0, 0, wallHeight, roomSize * 2, wallThickness],
  [roomSize, 0, 0, wallHeight, roomSize * 2, wallThickness],
  [0, 0, -roomSize, wallHeight, wallThickness, roomSize * 2],
  [0, 0, roomSize, wallHeight, wallThickness, roomSize * 2]].forEach(([x, y, z, h, w, d]) => {
