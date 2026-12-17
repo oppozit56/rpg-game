@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>3D RPG — Проклятие Лича</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    overflow: hidden; background: #000;
+    font-family: system-ui, -apple-system, sans-serif;
+    height: 100%; width: 100%;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  canvas { display: block; }
+
+  #hud {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px;
+    color: #fff; font-size: 13px; text-shadow: 1px 1px 2px #000;
+    pointer-events: none; line-height: 1.4; z-index: 10;
+  }
+  #hud .bar {
+    width: 170px; height: 16px; background: rgba(0,0,0,0.6);
+    border: 1px solid #fff; border-radius: 8px;
+    margin-bottom: 5px; overflow: hidden; position: relative;
+  }
+  #hud .bar > div { height: 100%; transition: width 0.15s; border-radius: 8px; }
+  #hud .bar-label {
+    position: absolute; top: 0; left: 6px; line-height: 16px;
+    font-size: 11px; color: #fff;
+  }
+  #hp-fill { background: linear-gradient(90deg, #e94b3c, #ff6b5c); }
+  #xp-fill { background: linear-gradient(90deg, #f5c542, #ffd966); }
+  #stats { font-size: 11px; margin-top: 2px; }
+  #quest-log {
+    margin-top: 8px; padding: 6px 8px;
+    background: rgba(0,0,0,0.5); border-left: 3px solid #ffd700;
+    border-radius: 4px; max-width: 200px;
+    font-size: 11px; color: #ffd700;
+  }
+
+  #gold-display {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px;
+    color: #ffd700; font-size: 18px; font-weight: bold;
+    text-shadow: 1px 1px 3px #000; z-index: 10;
+  }
+
+  #zone-info {
+    position: fixed; top: max(40px, calc(env(safe-area-inset-top) + 30px)); right: 10px;
+    color: #ccc; font-size: 12px; text-shadow: 1px 1px 2px #000; z-index: 10;
+    text-align: right;
+  }
+
+  #boss-bar {
+    position: fixed; top: max(120px, calc(env(safe-area-inset-top) + 110px));
+    left: 50%; transform: translateX(-50%);
+    width: 70%; max-width: 400px;
+    display: none; z-index: 20;
+  }
+  #boss-bar.show { display: block; }
+  #boss-name {
+    color: #ff3030; font-size: 16px; font-weight: bold;
+    text-align: center; margin-bottom: 4px;
+    text-shadow: 0 0 10px #f00, 2px 2px 3px #000;
+  }
+  #boss-bar .bar {
+    height: 18px; background: rgba(0,0,0,0.7);
+    border: 2px solid #ff3030; border-radius: 4px; overflow: hidden;
+  }
+  #boss-hp-fill {
+    height: 100%; background: linear-gradient(90deg, #f00, #800);
+    transition: width 0.2s;
+  }
+
+  #inv-btn {
+    position: fixed; top: max(60px, calc(env(safe-area-inset-top) + 50px)); right: 10px;
+    width: 48px; height: 48px;
+    background: rgba(30, 30, 50, 0.85);
+    border: 2px solid #666; border-radius: 12px;
+    color: #fff; font-size: 22px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 10;
+  }
+  #inv-btn:active { background: rgba(80, 80, 120, 0.95); }
+
+  #joystick {
+    position: fixed; width: 120px; height: 120px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.3);
+    display: none; z-index: 5; pointer-events: none;
+  }
+  #joystick.active { display: block; }
+  #joystick-knob {
+    position: absolute; top: 50%; left: 50%;
+    width: 50px; height: 50px;
+    margin: -25px 0 0 -25px; border-radius: 50%;
+    background: rgba(255,255,255,0.5);
+    border: 2px solid rgba(255,255,255,0.7);
+  }
+
+  #attack-btn {
+    position: fixed;
+    bottom: max(30px, env(safe-area-inset-bottom));
+    right: max(30px, env(safe-area-inset-right));
+    width: 88px; height: 88px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(233,75,60,0.8), rgba(180,40,30,0.7));
+    border: 3px solid rgba(255,255,255,0.5);
+    color: #fff; font-size: 30px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 10;
+  }
+  #attack-btn:active { transform: scale(0.92); }
+
+  #potion-btn {
+    position: fixed;
+    bottom: max(128px, calc(env(safe-area-inset-bottom) + 98px));
+    right: max(30px, env(safe-area-inset-right));
+    width: 58px; height: 58px; border-radius: 50%;
+    background: rgba(50, 150, 50, 0.85);
+    border: 2px solid rgba(255,255,255,0.5);
+    color: #fff; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10; cursor: pointer; position: fixed;
+  }
+  #potion-btn:active { transform: scale(0.92); }
+  #potion-count {
+    position: absolute; top: -5px; right: -5px;
+    background: #f00; color: #fff; font-size: 11px;
+    border-radius: 50%; width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid #fff;
+  }
+
+  #talk-btn {
+    position: fixed;
+    bottom: max(130px, calc(env(safe-area-inset-bottom) + 100px));
+    left: 50%; transform: translateX(-50%);
+    padding: 14px 24px;
+    background: rgba(255, 215, 0, 0.9);
+    color: #000; font-size: 16px; font-weight: bold;
+    border: none; border-radius: 24px;
+    cursor: pointer; z-index: 15;
+    display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  #talk-btn.show { display: block; }
+  #talk-btn:active { transform: translateX(-50%) scale(0.95); }
+
+  #dialogue {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(180deg, rgba(20, 20, 40, 0.9), rgba(10, 10, 25, 0.98));
+    border-top: 2px solid #666;
+    padding: 20px 20px max(20px, env(safe-area-inset-bottom));
+    color: #fff; z-index: 300;
+    display: none; min-height: 140px;
+  }
+  #dialogue.show { display: block; }
+  #dialogue-speaker {
+    color: #ffd700; font-size: 15px; font-weight: bold;
+    margin-bottom: 10px;
+  }
+  #dialogue-text {
+    font-size: 15px; line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  #dialogue-actions {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 10px;
+  }
+  #dialogue-actions button {
+    background: #4a90e2; color: #fff; border: none;
+    padding: 10px 16px; border-radius: 6px;
+    font-size: 14px; cursor: pointer;
+  }
+  #dialogue-actions button.shop { background: #2a8a3a; }
+  #dialogue-actions button.close { background: #a33; }
+  #dialogue-hint {
+    text-align: right; margin-top: 12px;
+    font-size: 11px; color: #888;
+  }
+
+  #inv-panel {
+    position: fixed; inset: 0;
+    background: rgba(10, 10, 20, 0.97);
+    z-index: 100; display: none; flex-direction: column;
+    padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    color: #fff;
+  }
+  #inv-panel.open { display: flex; }
+
+  .inv-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 15px;
+  }
+  .inv-header h2 { font-size: 22px; color: #ffd700; }
+  #inv-close {
+    background: #c33; color: #fff; border: none;
+    width: 44px; height: 44px; border-radius: 10px;
+    font-size: 20px; cursor: pointer;
+  }
+
+  .inv-section-title {
+    font-size: 13px; color: #aaa; margin: 10px 0;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+
+  .inv-equipped { display: flex; gap: 10px; margin-bottom: 15px; }
+  .inv-equipped-slot {
+    flex: 1; padding: 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px dashed #444; border-radius: 8px;
+    min-height: 70px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 12px; cursor: pointer;
+  }
+  .inv-equipped-slot.has-item {
+    border-style: solid; background: rgba(255,255,255,0.1);
+  }
+  .inv-equipped-slot .item-icon { font-size: 28px; }
+  .inv-equipped-slot .item-name { font-size: 11px; margin-top: 4px; text-align: center; }
+
+  .inv-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 8px; flex: 1; overflow-y: auto; align-content: start;
+  }
+  .inv-item {
+    aspect-ratio: 1;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid #444; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; cursor: pointer; position: relative;
+  }
+  .inv-item.common { border-color: #888; }
+  .inv-item.uncommon { border-color: #55cc55; }
+  .inv-item.rare { border-color: #5599ff; }
+  .inv-item.epic { border-color: #cc55ff; }
+  .inv-item.legendary { border-color: #ffaa00; box-shadow: 0 0 10px rgba(255,170,0,0.5); }
+  .inv-item:active { transform: scale(0.95); }
+
+  .item-tooltip {
+    position: fixed;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    left: 20px; right: 20px;
+    background: rgba(20, 20, 40, 0.98);
+    border: 2px solid #666; border-radius: 12px;
+    padding: 15px; z-index: 200;
+    display: none; color: #fff;
+  }
+  .item-tooltip.show { display: block; }
+  .item-tooltip .tt-name { font-size: 16px; font-weight: bold; margin-bottom: 6px; }
+  .item-tooltip .tt-stats { font-size: 13px; color: #aaa; margin-bottom: 10px; }
+  .item-tooltip .tt-action {
+    background: #4a90e2; color: #fff; border: none;
+    padding: 10px 18px; border-radius: 6px;
+    font-size: 14px; cursor: pointer; margin-right: 8px;
+  }
+  .item-tooltip .tt-action.danger { background: #c33; }
+
+  #new-game-wrap {
+    margin-top: 12px; padding-top: 12px;
+    border-top: 1px solid #333; display: flex; gap: 8px;
+  }
+  #new-game-wrap button {
+    background: #555; color: #fff; border: none;
+    padding: 8px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;
+  }
+  #new-game-wrap button.danger { background: #a33; }
+
+  .dmg-number {
+    position: fixed; color: #fff; font-weight: bold; font-size: 18px;
+    text-shadow: 1px 1px 3px #000;
+    pointer-events: none; z-index: 20;
+  }
+
+  #banner {
+    position: fixed; top: 40%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    color: #ffd700; font-size: 30px; font-weight: bold;
+    text-shadow: 0 0 20px #ffd700, 2px 2px 4px #000;
+    pointer-events: none; z-index: 50;
+    transition: transform 0.3s, opacity 0.3s; opacity: 0;
+    text-align: center;
+  }
+  #banner.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  #banner.danger { color: #ff3030; text-shadow: 0 0 20px #f00, 2px 2px 4px #000; }
+
+  #victory-screen {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.9);
+    z-index: 500; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    color: #ffd700; text-align: center; padding: 20px;
+  }
+  #victory-screen.show { display: flex; }
+  #victory-screen h1 { font-size: 42px; margin-bottom: 20px;
+    text-shadow: 0 0 30px #ffd700, 3px 3px 6px #000; }
+  #victory-screen p { font-size: 16px; color: #ccc; margin-bottom: 30px; max-width: 500px; line-height: 1.6; }
+  #victory-screen button {
+    background: #ffd700; color: #000; border: none;
+    padding: 14px 32px; border-radius: 8px;
+    font-size: 16px; font-weight: bold; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="bar"><div id="hp-fill" style="width:100%"></div><div class="bar-label" id="hp-label">100/100</div></div>
+  <div class="bar"><div id="xp-fill" style="width:0%"></div></div>
+  <div id="stats"></div>
+  <div id="quest-log">Квест: поговори с деревенским старейшиной</div>
+</div>
+
+<div id="gold-display">💰 <span id="gold-amount">0</span></div>
+<div id="zone-info"></div>
+
+<div id="boss-bar">
+  <div id="boss-name">Лич</div>
+  <div class="bar"><div id="boss-hp-fill" style="width:100%"></div></div>
+</div>
+
+<div id="inv-btn">🎒</div>
+
+<div id="joystick"><div id="joystick-knob"></div></div>
+<button id="attack-btn">⚔</button>
+<button id="potion-btn">🧪<span id="potion-count">0</span></button>
+<button id="talk-btn">💬 Поговорить</button>
+
+<div id="dialogue">
+  <div id="dialogue-speaker"></div>
+  <div id="dialogue-text"></div>
+  <div id="dialogue-actions"></div>
+  <div id="dialogue-hint">Нажми, чтобы продолжить</div>
+</div>
+
+<div id="inv-panel">
+  <div class="inv-header">
+    <h2>Инвентарь</h2>
+    <button id="inv-close">✕</button>
+  </div>
+  <div class="inv-section-title">Экипировка</div>
+  <div class="inv-equipped">
+    <div class="inv-equipped-slot" id="eq-weapon" data-slot="weapon">
+      <div class="item-icon">—</div><div class="item-name">Оружие</div>
+    </div>
+    <div class="inv-equipped-slot" id="eq-armor" data-slot="armor">
+      <div class="item-icon">—</div><div class="item-name">Броня</div>
+    </div>
+  </div>
+  <div class="inv-section-title">Предметы</div>
+  <div class="inv-grid" id="inv-grid"></div>
+  <div id="new-game-wrap">
+    <button id="save-btn">💾 Сохранить</button>
+    <button id="new-game-btn" class="danger">🔄 Новая игра</button>
+  </div>
+</div>
+
+<div class="item-tooltip" id="item-tooltip"></div>
+<div id="banner"></div>
+
+<div id="victory-screen">
+  <h1>🏆 ПОБЕДА!</h1>
+  <p>Ты победил Лича и снял проклятие с деревни. Жители благословляют твоё имя.</p>
+  <button id="victory-close">Продолжить игру</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============ UTILS ============
+function makeGrassTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2d5a3d'; ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 8000; i++) {
+    const g = 80 + Math.random() * 60, r = 30 + Math.random() * 30, b = 30 + Math.random() * 20;
+    ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+    ctx.fillRect(Math.random()*size, Math.random()*size, 1+Math.random()*3, 1+Math.random()*3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(30, 30);
+  return tex;
+}
+
+function makeDungeonTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1a1a20'; ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 5000; i++) {
+    const v = 15 + Math.random() * 40;
+    ctx.fillStyle = `rgba(${v|0},${v|0},${(v+8)|0},0.9)`;
+    ctx.fillRect(Math.random()*size, Math.random()*size, 1+Math.random()*3, 1+Math.random()*3);
+  }
+  // crack lines
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 30; i++) {
+    ctx.beginPath();
+    let x = Math.random()*size, y = Math.random()*size;
+    ctx.moveTo(x, y);
+    for (let j = 0; j < 5; j++) { x += (Math.random()-0.5)*30; y += (Math.random()-0.5)*30; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  return tex;
+}
+
+function makeDirtTexture() {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#4a3828'; ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 3000; i++) {
+    ctx.fillStyle = `rgba(${50+Math.random()*40},${35+Math.random()*30},${20+Math.random()*20},0.6)`;
+    ctx.fillRect(Math.random()*size, Math.random()*size, 2+Math.random()*3, 2+Math.random()*3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// ============ SCENE ============
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1520);
+scene.fog = new THREE.Fog(0x0f1520, 35, 90);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight(0x8899bb, 0x334422, 0.7);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff2cc, 1.4);
+sun.position.set(15, 25, 15);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+const _s = 40;
+sun.shadow.camera.left = -_s; sun.shadow.camera.right = _s;
+sun.shadow.camera.top = _s; sun.shadow.camera.bottom = -_s;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+// Zone groups
+const villageGroup = new THREE.Group();
+const dungeonGroup = new THREE.Group();
+scene.add(villageGroup, dungeonGroup);
+dungeonGroup.visible = false;
+
+// ============ VILLAGE ============
+const villageGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.95 })
+);
+villageGround.rotation.x = -Math.PI / 2;
+villageGround.receiveShadow = true;
+villageGroup.add(villageGround);
+
+const dirtTex = makeDirtTexture();
+dirtTex.repeat.set(4, 4);
+const villagePath = new THREE.Mesh(
+  new THREE.CircleGeometry(8, 32),
+  new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1 })
+);
+villagePath.rotation.x = -Math.PI / 2;
+villagePath.position.y = 0.01;
+villagePath.receiveShadow = true;
+villageGroup.add(villagePath);
+
+function createTree(x, z, scale = 1) {
+  const g = new THREE.Group();
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x1a4a2a, roughness: 0.8 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), trunkMat);
+  trunk.position.y = 1.5; trunk.castShadow = true; g.add(trunk);
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.9 - i * 0.15, 7, 6), leafMat);
+    f.position.y = 3 + i * 0.7; f.castShadow = true; g.add(f);
+  }
+  g.position.set(x, 0, z);
+  g.scale.setScalar(scale);
+  g.rotation.y = Math.random() * Math.PI * 2;
+  villageGroup.add(g);
+}
+
+function createRock(x, z, scale = 1) {
+  const geo = new THREE.DodecahedronGeometry(0.7, 0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setXYZ(i,
+      pos.getX(i) * (0.8 + Math.random() * 0.4),
+      pos.getY(i) * (0.8 + Math.random() * 0.4),
+      pos.getZ(i) * (0.8 + Math.random() * 0.4)
+    );
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.95 }));
+  m.position.set(x, 0.3, z);
+  m.rotation.y = Math.random() * Math.PI * 2;
+  m.castShadow = true; m.receiveShadow = true;
+  m.scale.setScalar(scale);
+  villageGroup.add(m);
+}
+
+for (let i = 0; i < 30; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const d = 18 + Math.random() * 50;
+  createTree(Math.cos(a) * d, Math.sin(a) * d, 0.8 + Math.random() * 0.6);
+}
+for (let i = 0; i < 15; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const d = 12 + Math.random() * 50;
+  createRock(Math.cos(a) * d, Math.sin(a) * d, 0.6 + Math.random() * 0.8);
+}
+
+// Village portal
+const villagePortal = new THREE.Group();
+const portalRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.5, 0.2, 8, 24),
+  new THREE.MeshStandardMaterial({ color: 0x8833ff, emissive: 0x8833ff, emissiveIntensity: 2 })
+);
+portalRing.rotation.x = Math.PI / 2;
+portalRing.position.y = 1.5;
+villagePortal.add(portalRing);
+const portalDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(1.4, 24),
+  new THREE.MeshBasicMaterial({ color: 0x9944ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+);
+portalDisc.rotation.x = -Math.PI / 2;
+portalDisc.position.y = 0.05;
+villagePortal.add(portalDisc);
+const portalLight = new THREE.PointLight(0x9944ff, 3, 10);
+portalLight.position.y = 1.5;
+villagePortal.add(portalLight);
+villagePortal.position.set(0, 0, 12);
+villageGroup.add(villagePortal);
+
+// Village sign / label for portal
+function makeLabel(text, color = '#fff') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = color;
+  ctx.font = 'bold 28px system-ui';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 32);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.5, 0.65, 1);
+  return sprite;
+}
+const portalLabel = makeLabel('⚔ Подземелье', '#ffd700');
+portalLabel.position.set(0, 3, 12);
+villageGroup.add(portalLabel);
+
+// Village houses (decor)
+function createHouse(x, z, color) {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(3, 2.5, 3),
+    new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 })
+  );
+  wall.position.y = 1.25; wall.castShadow = true; wall.receiveShadow = true;
+  g.add(wall);
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(2.4, 1.8, 4),
+    new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 })
+  );
+  roof.position.y = 3.4; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+  g.add(roof);
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(0.7, 1.3, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x4a2f1a })
+  );
+  door.position.set(0, 0.65, 1.51);
+  g.add(door);
+  g.position.set(x, 0, z);
+  villageGroup.add(g);
+}
+createHouse(-10, -8, 0x8b3a3a);
+createHouse(-15, -2, 0x3a5a8b);
+createHouse(10, -10, 0x8b7a3a);
+
+// ============ MODELS ============
+function createHumanoid(opts = {}) {
+  const {
+    clothColor = 0x4a90e2, skinColor = 0xeec39a,
+    withWeapon = false, scale = 1,
+  } = opts;
+  const g = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.8 });
+  const clothMat = new THREE.MeshStandardMaterial({ color: clothColor, roughness: 0.9 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4a3520, roughness: 0.9 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.7, roughness: 0.3 });
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.32), clothMat);
+  torso.position.y = 1.15; torso.castShadow = true; g.add(torso);
+
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.36), leatherMat);
+  belt.position.y = 0.85; belt.castShadow = true; g.add(belt);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), skinMat);
+  head.position.y = 1.78; head.castShadow = true; g.add(head);
+
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const lEye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), eyeMat);
+  lEye.position.set(-0.08, 1.82, 0.21); g.add(lEye);
+  const rEye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), eyeMat);
+  rEye.position.set(0.08, 1.82, 0.21); g.add(rEye);
+
+  function makeArm(side) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.38, 1.45, 0);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.35, 0.16), clothMat);
+    upper.position.y = -0.175; upper.castShadow = true; arm.add(upper);
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.35, 0.14), skinMat);
+    lower.position.y = -0.525; lower.castShadow = true; arm.add(lower);
+    return arm;
+  }
+  const leftArm = makeArm(-1), rightArm = makeArm(1);
+  g.add(leftArm, rightArm);
+
+  const weaponGroup = new THREE.Group();
+  weaponGroup.position.y = -0.7;
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.02), metalMat);
+  blade.position.y = -0.5; blade.castShadow = true; weaponGroup.add(blade);
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.06, 0.06), leatherMat);
+  weaponGroup.add(hilt);
+  rightArm.add(weaponGroup);
+  weaponGroup.visible = withWeapon;
+
+  function makeLeg(side) {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.14, 0.75, 0);
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.2), leatherMat);
+    thigh.position.y = -0.2; thigh.castShadow = true; leg.add(thigh);
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.18), clothMat);
+    shin.position.y = -0.575; shin.castShadow = true; leg.add(shin);
+    return leg;
+  }
+  const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
+  g.add(leftLeg, rightLeg);
+
+  if (scale !== 1) g.scale.setScalar(scale);
+  g.userData = { leftArm, rightArm, leftLeg, rightLeg, torso, head, weaponGroup, clothMat };
+  return g;
+}
+
+function createEnemyModel(type = 'skeleton') {
+  const g = new THREE.Group();
+  const boneMat = new THREE.MeshStandardMaterial({ color: 0xdad0b8, roughness: 0.7 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a2020, roughness: 0.9 });
+  const robeMat = new THREE.MeshStandardMaterial({ color: 0x2a1a3a, roughness: 0.9 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: type === 'mage' ? 0x00ff44 : 0xff2020 });
+
+  let isBoss = type === 'boss';
+  let scale = isBoss ? 1.8 : 1;
+  let torsoMat = (type === 'mage' || isBoss) ? robeMat : darkMat;
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.28), torsoMat);
+  torso.position.y = 1.0; torso.castShadow = true; g.add(torso);
+
+  const ribs = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.32),
+    isBoss ? new THREE.MeshStandardMaterial({ color: 0x8844aa, metalness: 0.6, roughness: 0.4 }) : boneMat);
+  ribs.position.y = 1.15; ribs.castShadow = true; g.add(ribs);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), boneMat);
+  head.position.y = 1.55; head.castShadow = true; g.add(head);
+
+  const eL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), eyeMat);
+  eL.position.set(-0.09, 1.58, 0.22); g.add(eL);
+  const eR = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), eyeMat);
+  eR.position.set(0.09, 1.58, 0.22); g.add(eR);
+
+  if (isBoss) {
+    // Crown
+    const crown = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.3, 0.18, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffcc00, metalness: 0.9, roughness: 0.2 })
+    );
+    crown.position.y = 1.82; g.add(crown);
+    for (let i = 0; i < 5; i++) {
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.04, 0.2, 4),
+        new THREE.MeshStandardMaterial({ color: 0xffcc00, metalness: 0.9, roughness: 0.2 })
+      );
+      spike.position.set(Math.cos(i / 5 * Math.PI * 2) * 0.28, 1.98, Math.sin(i / 5 * Math.PI * 2) * 0.28);
+      g.add(spike);
+    }
+  }
+
+  function makeArm(side) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.35, 1.25, 0);
+    const u = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.12), type === 'mage' || isBoss ? robeMat : boneMat);
+    u.position.y = -0.175; u.castShadow = true; arm.add(u);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35, 0.1), boneMat);
+    l.position.y = -0.525; l.castShadow = true; arm.add(l);
+    return arm;
+  }
+  const leftArm = makeArm(-1), rightArm = makeArm(1);
+  g.add(leftArm, rightArm);
+
+  // Weapon
+  if (type === 'archer') {
+    const bow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.25, 0.02, 4, 8, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.9 })
+    );
+    bow.rotation.z = Math.PI / 2;
+    bow.position.y = -0.7;
+    bow.position.x = 0.05;
+    rightArm.add(bow);
+  } else if (type === 'mage') {
+    const staff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 1.1, 5),
+      new THREE.MeshStandardMaterial({ color: 0x5a3a2a })
+    );
+    staff.position.y = -0.55; rightArm.add(staff);
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0x00ff44, emissive: 0x00ff44, emissiveIntensity: 3 })
+    );
+    orb.position.y = -1.15; rightArm.add(orb);
+  } else if (isBoss) {
+    const scythe = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6),
+      new THREE.MeshStandardMaterial({ color: 0x333344 })
+    );
+    scythe.position.y = -1.0; scythe.rotation.z = 0.2; rightArm.add(scythe);
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.15, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0xaa2222, emissive: 0x660000, emissiveIntensity: 1 })
+    );
+    blade.position.set(0.35, -2.0, 0); rightArm.add(blade);
+  } else {
+    // skeleton: small sword
+    const sw = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, 0.7, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0x999988, metalness: 0.6, roughness: 0.4 })
+    );
+    sw.position.y = -0.6; rightArm.add(sw);
+  }
+
+  function makeLeg(side) {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.13, 0.75, 0);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.4, 0.15), boneMat);
+    t.position.y = -0.2; t.castShadow = true; leg.add(t);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.35, 0.13), boneMat);
+    s2.position.y = -0.575; s2.castShadow = true; leg.add(s2);
+    return leg;
+  }
+  const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
+  g.add(leftLeg, rightLeg);
+
+  if (scale !== 1) g.scale.setScalar(scale);
+  g.userData = { leftArm, rightArm, leftLeg, rightLeg, torso, head, isBoss };
+  return g;
+}
+
+// ============ ITEMS ============
+const ITEM_DEFS = {
+  rusty_sword:   { name: 'Ржавый меч',       type: 'weapon', icon: '🗡️', rarity: 'common',    damage: 20, price: 30,  desc: '+20 урона' },
+  iron_sword:    { name: 'Железный меч',     type: 'weapon', icon: '⚔️', rarity: 'uncommon',  damage: 35, price: 100, desc: '+35 урона' },
+  steel_sword:   { name: 'Стальной клинок',  type: 'weapon', icon: '⚔️', rarity: 'rare',      damage: 55, price: 300, desc: '+55 урона' },
+  dragon_blade:  { name: 'Клинок дракона',   type: 'weapon', icon: '🗡️', rarity: 'legendary', damage: 90, price: 1000, desc: '+90 урона' },
+
+  leather_armor: { name: 'Кожаная броня',    type: 'armor',  icon: '🥼', rarity: 'common',    defense: 5,  hp: 20,  price: 40,  desc: '+5 защиты, +20 HP' },
+  chain_mail:    { name: 'Кольчуга',         type: 'armor',  icon: '🛡️', rarity: 'uncommon',  defense: 12, hp: 50,  price: 150, desc: '+12 защиты, +50 HP' },
+  plate_armor:   { name: 'Латы',             type: 'armor',  icon: '🛡️', rarity: 'rare',      defense: 25, hp: 100, price: 400, desc: '+25 защиты, +100 HP' },
+  dragon_scale:  { name: 'Чешуя дракона',    type: 'armor',  icon: '🐉', rarity: 'legendary', defense: 45, hp: 200, price: 1200, desc: '+45 защиты, +200 HP' },
+
+  health_potion:  { name: 'Зелье лечения',   type: 'potion', icon: '🧪', rarity: 'common',   heal: 60,  price: 20,  desc: 'Восстанавливает 60 HP' },
+  greater_potion: { name: 'Большое зелье',   type: 'potion', icon: '⚗️', rarity: 'uncommon', heal: 120, price: 50,  desc: 'Восстанавливает 120 HP' },
+};
+
+const inventory = {
+  items: [],
+  equipped: { weapon: null, armor: null },
+  gold: 0,
+  potions: 0,
+};
+let itemUid = 1;
+
+const questState = { stage: 0 };
+let currentZone = 'village';
+let dungeonFloor = 0;
+
+// ============ PLAYER ============
+const player = {
+  mesh: null, speed: 6.5,
+  hp: 100, baseMaxHp: 100, maxHp: 100,
+  xp: 0, xpToNext: 100, level: 1,
+  attackCooldown: 0, attackRange: 2.6,
+  baseDamage: 15, bonusDamage: 0, bonusDefense: 0, bonusHp: 0,
+  attackRate: 0.45, invuln: 0,
+  isMoving: false, walkTime: 0,
+};
+player.mesh = createHumanoid({ clothColor: 0x4a90e2, withWeapon: true });
+scene.add(player.mesh);
+
+// ============ ENEMIES ============
+const enemies = [];
+const attackFx = [];
+const projectiles = [];
+
+function spawnEnemy(x, z, type = 'skeleton', level = 1) {
+  const mesh = createEnemyModel(type);
+  mesh.position.set(x, 0, z);
+  scene.add(mesh);
+
+  const configs = {
+    skeleton: { hp: 40 + level * 15, speed: 2.5 + level * 0.3, damage: 8 + level * 3, attackRange: 1.7, attackRate: 1.2, ranged: false, xp: 20 + level * 10, gold: 5 + level * 3 },
+    archer:   { hp: 25 + level * 10, speed: 2.0, damage: 10 + level * 4, attackRange: 9.0, attackRate: 1.8, ranged: true, projSpeed: 12, projColor: 0xffff66, xp: 30 + level * 10, gold: 8 + level * 4 },
+    mage:     { hp: 35 + level * 12, speed: 1.6, damage: 15 + level * 5, attackRange: 10.0, attackRate: 2.2, ranged: true, projSpeed: 8, projColor: 0xff6600, xp: 40 + level * 12, gold: 12 + level * 5 },
+    boss:     { hp: 600, speed: 2.0, damage: 15, attackRange: 2.5, attackRate: 1.5, ranged: false, xp: 500, gold: 500, isBoss: true, summonInterval: 8, summonTimer: 5 },
+  };
+  const cfg = configs[type];
+
+  enemies.push({
+    type, mesh, level,
+    hp: cfg.hp, maxHp: cfg.hp,
+    speed: cfg.speed, damage: cfg.damage,
+    attackCooldown: 0, attackRate: cfg.attackRate, attackRange: cfg.attackRange,
+    ranged: cfg.ranged, projSpeed: cfg.projSpeed, projColor: cfg.projColor,
+    xpValue: cfg.xp, goldValue: cfg.gold,
+    hitFlash: 0, walkTime: 0, isMoving: false,
+    isBoss: cfg.isBoss || false,
+    summonInterval: cfg.summonInterval, summonTimer: cfg.summonTimer,
+  });
+  return enemies[enemies.length - 1];
+}
+
+// ============ PROJECTILES ============
+function spawnProjectile(origin, target, damage, color, speed) {
+  const geo = new THREE.SphereGeometry(0.18, 6, 4);
+  const mat = new THREE.MeshBasicMaterial({ color });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(origin);
+  scene.add(mesh);
+
+  const dir = target.clone().sub(origin).normalize();
+  projectiles.push({
+    mesh, dir, damage, speed,
+    life: 3,
+    light: null,
+  });
+}
+
+function removeProjectile(i) {
+  const p = projectiles[i];
+  scene.remove(p.mesh);
+  p.mesh.geometry.dispose();
+  p.mesh.material.dispose();
+  projectiles.splice(i, 1);
+}
+
+// ============ NPCs ============
+const npcs = [];
+function createNpc(name, x, z, color, role) {
+  const mesh = createHumanoid({ clothColor: color, withWeapon: false });
+  mesh.position.set(x, 0, z);
+  villageGroup.add(mesh);
+  const label = makeLabel(name, '#fff');
+  label.position.set(x, 2.4, z);
+  label.scale.set(2, 0.5, 1);
+  villageGroup.add(label);
+  const npc = { name, mesh, role, label };
+  npcs.push(npc);
+  return npc;
+}
+
+createNpc('Старейшина', -5, -5, 0xaa8844, 'elder');
+createNpc('Кузнец', 5, -5, 0x555577, 'smith');
+createNpc('Целитель', 0, -8, 0x44aa66, 'healer');
+
+// ============ DUNGEON ============
+const dungeonRoom = new THREE.Group();
+dungeonGroup.add(dungeonRoom);
+
+// Floor
+const dungeonFloorMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30),
+  new THREE.MeshStandardMaterial({ map: makeDungeonTexture(), roughness: 0.95 })
+);
+dungeonFloorMesh.rotation.x = -Math.PI / 2;
+dungeonFloorMesh.receiveShadow = true;
+dungeonRoom.add(dungeonFloorMesh);
+
+// Walls
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a2a35, roughness: 0.95 });
+const wallHeight = 5;
+const wallThickness = 0.5;
+const roomSize = 15;
+[[-roomSize, 0, 0, wallHeight, wallSize = roomSize * 2, wallThickness],
+ [roomSize, 0, 0, wallHeight, roomSize * 2, wallThickness],
+ [0, 0, -roomSize, wallHeight, wallThickness, roomSize * 2],
+ [0, 0, roomSize, wallHeight, wallThickness, roomSize * 2]].forEach(([x, y, z, h, w, d]) => {
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+  wall.position.set(x, h/2, z);
+  wall.castShadow = true; wall.receiveShadow = true;
+  dungeonRoom.add(wall);
+});
+
+// Torches (emissive only, no lights to save perf)
+const torchMat = new THREE.MeshStandardMaterial({ color: 0xff8800, emissive: 0xff6600, emissiveIntensity: 3 });
+[[-roomSize+0.5, 3, -6], [-roomSize+0.5, 3, 6], [roomSize-0.5, 3, -6], [roomSize-0.5, 3, 6],
+ [0, 3, -roomSize+0.5], [0, 3, roomSize-0.5]].forEach(([x, y, z]) => {
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 4), torchMat);
+  flame.position.set(x, y, z);
+  dungeonRoom.add(flame);
+});
+
+// Portals in dungeon
+const exitPortal = new THREE.Group();
+const epRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.2, 0.15, 6, 20),
+  new THREE.MeshStandardMaterial({ color: 0x44ff88, emissive: 0x44ff88, emissiveIntensity: 2 })
+);
+epRing.rotation.x = Math.PI / 2; epRing.position.y = 1.2;
+exitPortal.add(epRing);
+const epDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(1.1, 20),
+  new THREE.MeshBasicMaterial({ color: 0x44ff88, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+);
+epDisc.rotation.x = -Math.PI / 2; epDisc.position.y = 0.05;
+exitPortal.add(epDisc);
+exitPortal.position.set(0, 0, 12);
+dungeonRoom.add(exitPortal);
+const exitLabel = makeLabel('↑ В деревню', '#44ff88');
+exitLabel.position.set(0, 3, 12);
+dungeonRoom.add(exitLabel);
+
+const nextPortal = new THREE.Group();
+const npRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.2, 0.15, 6, 20),
+  new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0xff4444, emissiveIntensity: 2 })
+);
+npRing.rotation.x = Math.PI / 2; npRing.position.y = 1.2;
+nextPortal.add(npRing);
+const npDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(1.1, 20),
+  new THREE.MeshBasicMaterial({ color: 0xff4444, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+);
+npDisc.rotation.x = -Math.PI / 2; npDisc.position.y = 0.05;
+nextPortal.add(npDisc);
+nextPortal.position.set(0, 0, -12);
+dungeonRoom.add(nextPortal);
+const nextLabel = makeLabel('↓ Этаж ниже', '#ff4444');
+nextLabel.position.set(0, 3, -12);
+dungeonRoom.add(nextLabel);
+
+// ============ ENEMY CONFIG PER FLOOR ============
+const DUNGEON_FLOORS = {
+  1: { skeletons: 5, archers: 0, mages: 0, boss: false },
+  2: { skeletons: 4, archers: 2, mages: 0, boss: false },
+  3: { skeletons: 3, archers: 2, mages: 2, boss: false },
+  4: { skeletons: 4, archers: 2, mages: 2, boss: false },
+  5: { skeletons: 2, archers: 0, mages: 0, boss: true },
+};
+
+function clearDungeon() {
+  for (const e of enemies) scene.remove(e.mesh);
+  enemies.length = 0;
+  for (let i = projectiles.length - 1; i >= 0; i--) removeProjectile(i);
+  document.getElementById('boss-bar').classList.remove('show');
+}
+
+function spawnFloorEnemies(floor) {
+  const cfg = DUNGEON_FLOORS[floor];
+  if (!cfg) return;
+  const level = floor;
+  const positions = [];
+  for (let i = 0; i < (cfg.skeletons + cfg.archers + cfg.mages); i++) {
+    const angle = (i / (cfg.skeletons + cfg.archers + cfg.mages)) * Math.PI * 2;
+    const r = 6 + Math.random() * 4;
+    positions.push([Math.cos(angle) * r, Math.sin(angle) * r]);
+  }
+  let pi = 0;
+  for (let i = 0; i < cfg.skeletons; i++) {
+    const [x, z] = positions[pi++];
+    spawnEnemy(x, z, 'skeleton', level);
+  }
+  for (let i = 0; i < cfg.archers; i++) {
+    const [x, z] = positions[pi++];
+    spawnEnemy(x, z, 'archer', level);
+  }
+  for (let i = 0; i < cfg.mages; i++) {
+    const [x, z] = positions[pi++];
+    spawnEnemy(x, z, 'mage', level);
+  }
+  if (cfg.boss) {
+    spawnEnemy(0, -5, 'boss', 10);
+    document.getElementById('boss-bar').classList.add('show');
+  }
+}
+
+function enterDungeon(floor) {
+  currentZone = 'dungeon';
+  dungeonFloor = floor;
+  villageGroup.visible = false;
+  dungeonGroup.visible = true;
+  scene.fog.color.setHex(0x08080f);
+  scene.background.setHex(0x08080f);
+  scene.fog.near = 8; scene.fog.far = 45;
+  sun.intensity = 0.3;
+  hemi.intensity = 0.25;
+  hemi.color.setHex(0x5555aa);
+  player.mesh.position.set(0, 0, 8);
+  clearDungeon();
+  spawnFloorEnemies(floor);
+  updateZoneInfo();
+  updateQuestLog();
+  hideAllPrompts();
+  saveGame();
+}
+
+function exitDungeon() {
+  currentZone = 'village';
+  dungeonFloor = 0;
+  villageGroup.visible = true;
+  dungeonGroup.visible = false;
+  scene.fog.color.setHex(0x0f1520);
+  scene.background.setHex(0x0f1520);
+  scene.fog.near = 35; scene.fog.far = 90;
+  sun.intensity = 1.4;
+  hemi.intensity = 0.7;
+  hemi.color.setHex(0x8899bb);
+  player.mesh.position.set(0, 0, 8);
+  clearDungeon();
+  updateZoneInfo();
+  updateQuestLog();
+  hideAllPrompts();
+  saveGame();
+}
+
+// ============ UI HELPERS ============
+const goldAmount = document.getElementById('gold-amount');
+const hpFill = document.getElementById('hp-fill');
+const hpLabel = document.getElementById('hp-label');
+const xpFill = document.getElementById('xp-fill');
+const statsEl = document.getElementById('stats');
+const questLogEl = document.getElementById('quest-log');
+const zoneInfoEl = document.getElementById('zone-info');
+
+function updateHUD() {
+  hpFill.style.width = Math.max(0, player.hp / player.maxHp * 100) + '%';
+  hpLabel.textContent = `${Math.max(0, Math.ceil(player.hp))}/${player.maxHp}`;
+  xpFill.style.width = (player.xp / player.xpToNext * 100) + '%';
+  statsEl.innerHTML = `Ур. ${player.level} · Урон ${player.baseDamage + player.bonusDamage}` + 
+    (player.bonusDefense ? ` · Защ. ${player.bonusDefense}` : '');
+  goldAmount.textContent = inventory.gold;
+}
+
+function updateZoneInfo() {
+  if (currentZone === 'village') {
+    zoneInfoEl.textContent = '🏘 Деревня';
+  } else {
+    zoneInfoEl.textContent = `🏰 Подземелье · Этаж ${dungeonFloor}/5`;
+  }
+}
+
+function getQuestText() {
+  const t = {
+    0: 'Поговори со Старейшиной в деревне',
+    1: 'Зайди в подземелье и зачисти этаж 1',
+    2: 'Спустись на этаж 3 и зачисти его',
+    3: 'Найди и победи Лича на этаже 5',
+    4: 'Ты снял проклятие! Можешь продолжить исследования',
+  };
+  return t[questState.stage] || '';
+}
+
+function updateQuestLog() {
+  questLogEl.textContent = `📜 ${getQuestText()}`;
+}
+
+function showBanner(text, danger = false) {
+  const el = document.getElementById('banner');
+  el.textContent = text;
+  el.classList.toggle('danger', danger);
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function updatePotionUI() {
+  document.getElementById('potion-count').textContent = inventory.potions;
+}
+
+// ============ DIALOGUE ============
+let currentDialogue = null;
+
+function showDialogue(speaker, lines, onDone, actions = []) {
+  currentDialogue = { speaker, lines, lineIndex: 0, onDone, actions };
+  document.getElementById('dialogue-speaker').textContent = speaker;
+  document.getElementById('dialogue').classList.add('show');
+  hideAllPrompts();
+  renderDialogueLine();
+}
+
+function renderDialogueLine() {
+  if (!currentDialogue) return;
+  const d = currentDialogue;
+  const isLast = d.lineIndex >= d.lines.length - 1;
+  document.getElementById('dialogue-text').textContent = d.lines[d.lineIndex];
+  const actionsEl = document.getElementById('dialogue-actions');
+  actionsEl.innerHTML = '';
+  if (isLast && d.actions.length) {
+    for (const a of d.actions) {
+      const b = document.createElement('button');
+      b.textContent = a.label;
+      b.className = a.className || '';
+      b.onclick = (e) => { e.stopPropagation(); a.onClick(); };
+      actionsEl.appendChild(b);
+    }
+    document.getElementById('dialogue-hint').textContent = isLast ? 'Выбери действие или нажми "Закрыть"' : 'Нажми, чтобы продолжить';
+  } else {
+    document.getElementById('dialogue-hint').textContent = isLast ? 'Нажми, чтобы закрыть' : 'Нажми, чтобы продолжить';
+  }
+}
+
+function advanceDialogue() {
+  if (!currentDialogue) return;
+  const d = currentDialogue;
+  if (d.lineIndex >= d.lines.length - 1) {
+    // If actions, don't auto-close on tap
+    if (d.actions.length) return;
+    endDialogue();
+    return;
+  }
+  d.lineIndex++;
+  renderDialogueLine();
+}
+
+function endDialogue() {
+  const d = currentDialogue;
+  document.getElementById('dialogue').classList.remove('show');
+  currentDialogue = null;
+  if (d && d.onDone) d.onDone();
+}
+
+document.getElementById('dialogue').addEventListener('click', (e) => {
+  if (e.target.tagName === 'BUTTON') return;
+  advanceDialogue();
+});
+
+// ============ NPC INTERACTION ============
+let nearbyNpc = null;
+const talkBtn = document.getElementById('talk-btn');
+
+function findNearestNpc() {
+  if (currentZone !== 'village') return null;
+  let best = null, bestD = 3;
+  for (const npc of npcs) {
+    const d = npc.mesh.position.distanceTo(player.mesh.position);
+    if (d < bestD) { bestD = d; best = npc; }
+  }
+  return best;
+}
+
+function updateNpcPrompt() {
+  if (currentDialogue) { talkBtn.classList.remove('show'); return; }
+  const npc = findNearestNpc();
+  if (npc) {
+    talkBtn.textContent = `💬 ${npc.name}`;
+    talkBtn.classList.add('show');
+    nearbyNpc = npc;
+  } else {
+    talkBtn.classList.remove('show');
+    nearbyNpc = null;
+  }
+}
+
+talkBtn.addEventListener('click', () => {
+  if (nearbyNpc) openNpcDialogue(nearbyNpc);
+});
+
+function hideAllPrompts() {
+  talkBtn.classList.remove('show');
+}
+
+function openNpcDialogue(npc) {
+  if (npc.role === 'elder') openElderDialogue();
+  else if (npc.role === 'smith') openSmithDialogue();
+  else if (npc.role === 'healer') openHealerDialogue();
+}
+
+function openElderDialogue() {
+  if (questState.stage === 0) {
+    showDialogue('Старейшина', [
+      'Приветствую, герой! Беда пришла в нашу деревню.',
+      'Проклятие Лича иссушает поля и губит скот.',
+      'Лич — древний некромант, владыка подземелья к югу отсюда.',
+      'Спустись туда, уничтожь его прислужников и доберись до него самого.',
+      'Да благословят тебя боги!',
+    ], () => {
+      questState.stage = 1;
+      updateQuestLog();
+      saveGame();
+    });
+  } else if (questState.stage === 1) {
+    showDialogue('Старейшина', [
+      'Ты уже спускался в подземелье?',
+      'Первый этаж кишит скелетами. Убей их всех и портал вниз откроется.',
+      'Будь осторожен — с каждым этажом враги сильнее.',
+    ]);
+  } else if (questState.stage === 2) {
+    showDialogue('Старейшина', [
+      'Ты прошёл первый этаж — уже много!',
+      'Но этого недостаточно. Нужно спуститься на третий этаж и зачистить его.',
+      'Там ты встретишь магов — они опасны. Не стой на месте!',
+    ]);
+  } else if (questState.stage === 3) {
+    showDialogue('Старейшина', [
+      'Ты близок к победе!',
+      'Лич скрывается на пятом этаже.',
+      'Он силён, но твоя решимость — сильнее. Сразись с ним!',
+    ]);
+  } else {
+    showDialogue('Старейшина', [
+      'Проклятие снято! Ты спас нашу деревню!',
+      'Продолжай свои приключения — подземелье всё ещё таит тайны.',
+    ]);
+  }
+}
+
+function openSmithDialogue() {
+  const shopItems = [
+    { id: 'health_potion', label: '🧪 Зелье (20g)' },
+    { id: 'iron_sword', label: '⚔️ Железный меч (100g)' },
+    { id: 'chain_mail', label: '🛡️ Кольчуга (150g)' },
+  ];
+  const actions = shopItems.map(item => ({
+    label: item.label,
+    className: 'shop',
+    onClick: () => {
+      const def = ITEM_DEFS[item.id];
+      if (inventory.gold < def.price) {
+        showDialogue('Кузнец', ['Не хватает золота, герой.'], null);
+        return;
+      }
+      inventory.gold -= def.price;
+      if (def.type === 'potion') {
+        inventory.potions++;
+        updatePotionUI();
+      } else {
+        inventory.items.push({ defId: item.id, uid: itemUid++ });
+      }
+      updateHUD();
+      saveGame();
+      showDialogue('Кузнец', [`Куплено: ${def.name}. Хорошего боя!`], null, [
+        { label: 'Купить ещё', className: 'shop', onClick: () => openSmithDialogue() },
+        { label: 'Закрыть', className: 'close', onClick: endDialogue },
+      ]);
+    }
+  }));
+  actions.push({ label: 'Закрыть', className: 'close', onClick: endDialogue });
+  showDialogue('Кузнец', ['Что купишь, герой? Золото есть — товар найдётся.'], null, actions);
+}
+
+function openHealerDialogue() {
+  const healCost = 15;
+  showDialogue('Целитель', [
+    'Раны твои глубоки...',
+    `Полное исцеление — ${healCost} золота.`,
+  ], null, [
+    { label: `💚 Исцелиться (${healCost}g)`, className: 'shop', onClick: () => {
+      if (player.hp >= player.maxHp) {
+        showDialogue('Целитель', ['Ты и так здоров.'], null);
+        return;
+      }
+      if (inventory.gold < healCost) {
+        showDialogue('Целитель', ['Не хватает золота.'], null);
+        return;
+      }
+      inventory.gold -= healCost;
+      player.hp = player.maxHp;
+      updateHUD();
+      saveGame();
+      showDialogue('Целитель', ['Свет исцеляет тебя. Иди с миром.'], null);
+    }},
+    { label: 'Закрыть', className: 'close', onClick: endDialogue },
+  ]);
+}
+
+// ============ INVENTORY ============
+function addItem(defId) {
+  const def = ITEM_DEFS[defId];
+  if (!def) return;
+  if (def.type === 'potion') {
+    inventory.potions++;
+    updatePotionUI();
+    return;
+  }
+  inventory.items.push({ defId, uid: itemUid++ });
+  if (document.getElementById('inv-panel').classList.contains('open')) renderInventory();
+}
+
+function equipItem(uid) {
+  const idx = inventory.items.findIndex(i => i.uid === uid);
+  if (idx === -1) return;
+  const item = inventory.items[idx];
+  const def = ITEM_DEFS[item.defId];
+  if (def.type !== 'weapon' && def.type !== 'armor') return;
+  const old = inventory.equipped[def.type];
+  inventory.equipped[def.type] = item;
+  inventory.items.splice(idx, 1);
+  if (old) inventory.items.push(old);
+  applyEquipment();
+  renderInventory();
+  updateEquippedUI();
+  saveGame();
+}
+
+function unequipItem(slot) {
+  const item = inventory.equipped[slot];
+  if (!item) return;
+  inventory.items.push(item);
+  inventory.equipped[slot] = null;
+  applyEquipment();
+  renderInventory();
+  updateEquippedUI();
+  saveGame();
+}
+
+function applyEquipment() {
+  const w = inventory.equipped.weapon;
+  const a = inventory.equipped.armor;
+  let bDmg = 0, bDef = 0, bHp = 0;
+  if (w) bDmg = ITEM_DEFS[w.defId].damage || 0;
+  if (a) { const ad = ITEM_DEFS[a.defId]; bDef = ad.defense || 0; bHp = ad.hp || 0; }
+
+  player.bonusDamage = bDmg;
+  player.bonusDefense = bDef;
+  player.bonusHp = bHp;
+
+  const oldMax = player.maxHp;
+  const newMax = player.baseMaxHp + bHp;
+  player.maxHp = newMax;
+  if (player.hp > newMax) player.hp = newMax;
+  else if (newMax > oldMax) player.hp += (newMax - oldMax);
+
+  player.mesh.userData.weaponGroup.visible = !!w;
+  if (a) {
+    const colors = {
+      leather_armor: 0x6b4a2a, chain_mail: 0x888888,
+      plate_armor: 0xbbbbcc, dragon_scale: 0x8b1a1a,
+    };
+    player.mesh.userData.clothMat.color.setHex(colors[a.defId] || 0x4a90e2);
+  } else {
+    player.mesh.userData.clothMat.color.setHex(0x4a90e2);
+  }
+  updateHUD();
+}
+
+function usePotion() {
+  if (inventory.potions <= 0 || player.hp >= player.maxHp) return;
+  inventory.potions--;
+  player.hp = Math.min(player.maxHp, player.hp + 60);
+  updatePotionUI();
+  updateHUD();
+}
+
+function toggleInventory() {
+  const p = document.getElementById('inv-panel');
+  p.classList.toggle('open');
+  if (p.classList.contains('open')) { renderInventory(); updateEquippedUI(); }
+  endJoy(joystick.id);
+  hideTooltip();
+}
+
+function renderInventory() {
+  const grid = document.getElementById('inv-grid');
+  grid.innerHTML = '';
+  if (inventory.items.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#666;padding:20px;">Пусто</div>';
+    return;
+  }
+  for (const item of inventory.items) {
+    const def = ITEM_DEFS[item.defId];
+    const div = document.createElement('div');
+    div.className = `inv-item ${def.rarity}`;
+    div.textContent = def.icon;
+    div.addEventListener('click', () => showTooltip(item, 'inventory'));
+    grid.appendChild(div);
+  }
+}
+
+function updateEquippedUI() {
+  for (const slot of ['weapon', 'armor']) {
+    const el = document.getElementById(`eq-${slot}`);
+    const item = inventory.equipped[slot];
+    if (item) {
+      const def = ITEM_DEFS[item.defId];
+      el.classList.add('has-item');
+      el.innerHTML = `<div class="item-icon">${def.icon}</div><div class="item-name">${def.name}</div>`;
+    } else {
+      el.classList.remove('has-item');
+      el.innerHTML = `<div class="item-icon">—</div><div class="item-name">${slot === 'weapon' ? 'Оружие' : 'Броня'}</div>`;
+    }
+    el.onclick = () => {
+      if (inventory.equipped[slot]) showTooltip(inventory.equipped[slot], 'equipped', slot);
+    };
+  }
+}
+
+function getRarityColor(r) {
+  return { common: '#aaa', uncommon: '#55cc55', rare: '#5599ff', epic: '#cc55ff', legendary: '#ffaa00' }[r] || '#fff';
+}
+
+function showTooltip(item, source, slot = null) {
+  const def = ITEM_DEFS[item.defId];
+  const tt = document.getElementById('item-tooltip');
+  let stats = '';
+  if (def.damage) stats += `⚔ +${def.damage} урона `;
+  if (def.defense) stats += `🛡 +${def.defense} защиты `;
+  if (def.hp) stats += `❤ +${def.hp} HP `;
+  if (def.heal) stats += `💚 +${def.heal} HP`;
+  const rn = { common: 'Обычный', uncommon: 'Необычный', rare: 'Редкий', epic: 'Эпический', legendary: 'Легендарный' };
+
+  tt.innerHTML = `
+    <div class="tt-name" style="color:${getRarityColor(def.rarity)}">${def.name}</div>
+    <div class="tt-stats">${rn[def.rarity] || ''} · ${stats}</div>
+    <div class="tt-stats" style="margin-bottom:12px;">${def.desc || ''}</div>
+    <div id="tt-actions"></div>
+  `;
+  const act = tt.querySelector('#tt-actions');
+  if (source === 'inventory') {
+    if (def.type === 'weapon' || def.type === 'armor') {
+      const b = document.createElement('button');
+      b.className = 'tt-action'; b.textContent = 'Экипировать';
+      b.onclick = () => { equipItem(item.uid); hideTooltip(); };
+      act.appendChild(b);
+    }
+    const d = document.createElement('button');
+    d.className = 'tt-action danger'; d.textContent = 'Выбросить';
+    d.onclick = () => {
+      const i = inventory.items.indexOf(item);
+      if (i !== -1) inventory.items.splice(i, 1);
+      renderInventory(); hideTooltip();
+    };
+    act.appendChild(d);
+  } else if (source === 'equipped') {
+    const b = document.createElement('button');
+    b.className = 'tt-action'; b.textContent = 'Снять';
+    b.onclick = () => { unequipItem(slot); hideTooltip(); };
+    act.appendChild(b);
+  }
+  tt.classList.add('show');
+}
+
+function hideTooltip() {
+  document.getElementById('item-tooltip').classList.remove('show');
+}
+
+document.addEventListener('click', e => {
+  const tt = document.getElementById('item-tooltip');
+  if (tt.classList.contains('show') && !tt.contains(e.target) &&
+      !e.target.closest('.inv-item') && !e.target.closest('.inv-equipped-slot')) {
+    hideTooltip();
+  }
+});
+
+// ============ SAVE / LOAD ============
+const SAVE_KEY = 'rpg_save_v1';
+
+function saveGame() {
+  try {
+    const data = {
+      version: 1,
+      player: {
+        level: player.level,
+        xp: player.xp,
+        xpToNext: player.xpToNext,
+        hp: player.hp,
+        baseMaxHp: player.baseMaxHp,
+        baseDamage: player.baseDamage,
+      },
+      inventory: {
+        items: inventory.items.map(i => i.defId),
+        equipped: {
+          weapon: inventory.equipped.weapon?.defId || null,
+          armor: inventory.equipped.armor?.defId || null,
+        },
+        gold: inventory.gold,
+        potions: inventory.potions,
+      },
+      progress: {
+        questStage: questState.stage,
+      },
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (e) { console.warn('Save failed', e); }
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (data.version !== 1) return false;
+
+    player.level = data.player.level;
+    player.xp = data.player.xp;
+    player.xpToNext = data.player.xpToNext;
+    player.baseMaxHp = data.player.baseMaxHp;
+    player.baseDamage = data.player.baseDamage;
+    player.hp = data.player.hp;
+
+    inventory.items = (data.inventory.items || []).map(defId => ({ defId, uid: itemUid++ }));
+    inventory.equipped.weapon = data.inventory.equipped.weapon
+      ? { defId: data.inventory.equipped.weapon, uid: itemUid++ } : null;
+    inventory.equipped.armor = data.inventory.equipped.armor
+      ? { defId: data.inventory.equipped.armor, uid: itemUid++ } : null;
+    inventory.gold = data.inventory.gold || 0;
+    inventory.potions = data.inventory.potions || 0;
+
+    questState.stage = data.progress.questStage || 0;
+
+    applyEquipment();
+    updatePotionUI();
+    updateHUD();
+    updateQuestLog();
+    return true;
+  } catch (e) {
+    console.warn('Load failed', e);
+    return false;
+  }
+}
+
+function resetGame() {
+  if (!confirm('Начать новую игру? Прогресс будет потерян.')) return;
+  localStorage.removeItem(SAVE_KEY);
+  location.reload();
+}
+
+document.getElementById('save-btn').addEventListener('click', () => {
+  saveGame();
+  showBanner('💾 Сохранено', false);
+});
+document.getElementById('new-game-btn').addEventListener('click', resetGame);
+document.getElementById('inv-btn').addEventListener('click', toggleInventory);
+document.getElementById('inv-close').addEventListener('click', toggleInventory);
+
+// ============ DAMAGE NUMBERS ============
+function spawnDmgNum(worldPos, dmg, color = '#fff') {
+  const sp = worldPos.clone().project(camera);
+  if (sp.z > 1) return;
+  const el = document.createElement('div');
+  el.className = 'dmg-number';
+  el.textContent = dmg;
+  el.style.color = color;
+  el.style.left = (sp.x * 0.5 + 0.5) * innerWidth + 'px';
+  el.style.top = (-sp.y * 0.5 + 0.5) * innerHeight + 'px';
+  document.body.appendChild(el);
+  el.animate([
+    { transform: 'translate(-50%, 0) scale(1)', opacity: 1 },
+    { transform: 'translate(-50%, -60px) scale(1.2)', opacity: 0 }
+  ], { duration: 700, easing: 'ease-out' }).onfinish = () => el.remove();
+}
+
+// ============ CONTROLS ============
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'KeyI') toggleInventory();
+  if (e.code === 'KeyQ') usePotion();
+  if (e.code === 'KeyE' && nearbyNpc && !currentDialogue) openNpcDialogue(nearbyNpc);
+  if (e.code === 'Escape' && currentDialogue) endDialogue();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+const joystickEl = document.getElementById('joystick');
+const knobEl = document.getElementById('joystick-knob');
+const joystick = { active: false, id: null, startX: 0, startY: 0, x: 0, y: 0, maxDist: 50 };
+
+function updateJoystick(cx, cy) {
+  joystickEl.style.left = (joystick.startX - 60) + 'px';
+  joystickEl.style.top = (joystick.startY - 60) + 'px';
+  const dx = cx - joystick.startX, dy = cy - joystick.startY;
+  const dist = Math.min(Math.hypot(dx, dy), joystick.maxDist);
+  const angle = Math.atan2(dy, dx);
+  const kx = Math.cos(angle) * dist, ky = Math.sin(angle) * dist;
+  knobEl.style.transform = `translate(${kx}px, ${ky}px)`;
+  joystick.x = kx / joystick.maxDist;
+  joystick.y = ky / joystick.maxDist;
+}
+
+renderer.domElement.addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) {
+    if (t.clientX < innerWidth * 0.5 && !joystick.active) {
+      joystick.active = true;
+      joystick.id = t.identifier;
+      joystick.startX = t.clientX;
+      joystick.startY = t.clientY;
+      joystickEl.classList.add('active');
+      updateJoystick(t.clientX, t.clientY);
+    }
+  }
+}, { passive: true });
+
+renderer.domElement.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joystick.id) updateJoystick(t.clientX, t.clientY);
+  }
+}, { passive: true });
+
+function endJoy(id) {
+  if (id === joystick.id) {
+    joystick.active = false;
+    joystick.id = null;
+    joystick.x = 0; joystick.y = 0;
+    joystickEl.classList.remove('active');
+  }
+}
+renderer.domElement.addEventListener('touchend', e => {
+  for (const t of e.changedTouches) endJoy(t.identifier);
+}, { passive: true });
+renderer.domElement.addEventListener('touchcancel', e => {
+  for (const t of e.changedTouches) endJoy(t.identifier);
+}, { passive: true });
+
+let attackPressed = false;
+const attackBtn = document.getElementById('attack-btn');
+attackBtn.addEventListener('touchstart', e => { e.preventDefault(); attackPressed = true; });
+attackBtn.addEventListener('touchend', e => { e.preventDefault(); attackPressed = false; });
+attackBtn.addEventListener('touchcancel', () => { attackPressed = false; });
+attackBtn.addEventListener('mousedown', () => { attackPressed = true; });
+attackBtn.addEventListener('mouseup', () => { attackPressed = false; });
+
+document.getElementById('potion-btn').addEventListener('click', usePotion);
+
+// ============ CAMERA ============
+const camOffset = new THREE.Vector3(0, 14, 11);
+const camTarget = new THREE.Vector3();
+
+function updateCamera(dt) {
+  camTarget.lerp(player.mesh.position, 1 - Math.pow(0.001, dt));
+  const desired = camTarget.clone().add(camOffset);
+  camera.position.lerp(desired, 1 - Math.pow(0.0001, dt));
+  camera.lookAt(camTarget.x, camTarget.y + 1, camTarget.z);
+}
+
+// ============ COMBAT ============
+function playerAttack() {
+  if (player.attackCooldown > 0) return;
+  player.attackCooldown = player.attackRate;
+
+  const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(player.mesh.quaternion);
+  forward.y = 0; forward.normalize();
+
+  const rArm = player.mesh.userData.rightArm;
+  rArm.rotation.x = -1.5;
+  setTimeout(() => { if (rArm) rArm.rotation.x = 0; }, 150);
+
+  const dmg = player.baseDamage + player.bonusDamage;
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const to = e.mesh.position.clone().sub(player.mesh.position);
+    to.y = 0;
+    if (to.length() <= player.attackRange + (e.isBoss ? 1.5 : 0)) {
+      if (to.clone().normalize().dot(forward) > 0.1) damageEnemy(e, dmg);
+    }
+  }
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.7, 0.95, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffdd00, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.copy(player.mesh.position);
+  ring.position.y = 0.1;
+  scene.add(ring);
+  attackFx.push({ mesh: ring, life: 0.35, maxLife: 0.35 });
+}
+
+function damageEnemy(e, dmg) {
+  e.hp -= dmg;
+  e.hitFlash = 0.2;
+  spawnDmgNum(e.mesh.position.clone().add(new THREE.Vector3(0, 2, 0)), dmg, '#ffdd44');
+  if (e.isBoss) updateBossBar();
+  if (e.hp <= 0) killEnemy(e);
+}
+
+function killEnemy(e) {
+  scene.remove(e.mesh);
+  inventory.gold += e.goldValue;
+  updateHUD();
+
+  player.xp += e.xpValue;
+  while (player.xp >= player.xpToNext) {
+    player.xp -= player.xpToNext;
+    player.level++;
+    player.xpToNext = Math.floor(player.xpToNext * 1.5);
+    player.baseMaxHp += 20;
+    player.maxHp = player.baseMaxHp + player.bonusHp;
+    player.hp = player.maxHp;
+    player.baseDamage += 5;
+    showBanner('УРОВЕНЬ ПОВЫШЕН!', false);
+  }
+
+  // Loot
+  if (Math.random() < 0.25) addItem(Math.random() < 0.7 ? 'health_potion' : 'greater_potion');
+  const dropChance = 0.15 + e.level * 0.02;
+  if (Math.random() < dropChance) {
+    const r = Math.random() * 100;
+    let rarity;
+    if (r < 3) rarity = 'legendary';
+    else if (r < 15) rarity = 'rare';
+    else if (r < 40) rarity = 'uncommon';
+    else rarity = 'common';
+    const pools = {
+      common: ['rusty_sword', 'leather_armor'],
+      uncommon: ['iron_sword', 'chain_mail'],
+      rare: ['steel_sword', 'plate_armor'],
+      legendary: ['dragon_blade', 'dragon_scale'],
+    };
+    const c = pools[rarity];
+    addItem(c[Math.floor(Math.random() * c.length)]);
+  }
+
+  const wasBoss = e.isBoss;
+  const i = enemies.indexOf(e);
+  if (i !== -1) enemies.splice(i, 1);
+  if (wasBoss) onBossDefeated();
+  updateHUD();
+  saveGame();
+}
+
+function onBossDefeated() {
+  document.getElementById('boss-bar').classList.remove('show');
+  if (questState.stage < 4) {
+    questState.stage = 4;
+    updateQuestLog();
+  }
+  saveGame();
+  setTimeout(() => {
+    document.getElementById('victory-screen').classList.add('show');
+  }, 800);
+}
+
+function updateBossBar() {
+  const boss = enemies.find(e => e.isBoss);
+  if (!boss) return;
+  const fill = document.getElementById('boss-hp-fill');
+  fill.style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+}
+
+function damagePlayer(dmg) {
+  if (player.invuln > 0) return;
+  const actual = Math.max(1, dmg - player.bonusDefense);
+  player.hp -= actual;
+  player.invuln = 0.5;
+  spawnDmgNum(player.mesh.position.clone().add(new THREE.Vector3(0, 2, 0)), actual, '#ff4444');
+  if (player.hp <= 0) {
+    // Respawn
+    player.hp = player.maxHp;
+    if (currentZone === 'dungeon') exitDungeon();
+    else player.mesh.position.set(0, 0, 8);
+    showBanner('ТЫ ПОГИБ...', true);
+    // Clear nearby enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      if (enemies[i].mesh.position.distanceTo(player.mesh.position) < 12) {
+        scene.remove(enemies[i].mesh);
+        enemies.splice(i, 1);
+      }
+    }
+  }
+  updateHUD();
+}
+
+// ============ ANIMATION ============
+function animatePlayer(dt) {
+  const ud = player.mesh.userData;
+  if (player.isMoving) {
+    player.walkTime += dt * 10;
+    const swing = Math.sin(player.walkTime) * 0.6;
+    ud.leftArm.rotation.x = swing;
+    ud.rightArm.rotation.x = -swing;
+    ud.leftLeg.rotation.x = -swing * 0.7;
+    ud.rightLeg.rotation.x = swing * 0.7;
+  } else {
+    ud.leftArm.rotation.x *= 0.85;
+    ud.rightArm.rotation.x *= 0.85;
+    ud.leftLeg.rotation.x *= 0.85;
+    ud.rightLeg.rotation.x *= 0.85;
+  }
+}
+
+function animateEnemy(e, dt) {
+  const ud = e.mesh.userData;
+  if (e.isMoving) {
+    e.walkTime += dt * 8;
+    const swing = Math.sin(e.walkTime) * 0.6;
+    ud.leftArm.rotation.x = swing;
+    ud.rightArm.rotation.x = -swing;
+    ud.leftLeg.rotation.x = -swing * 0.7;
+    ud.rightLeg.rotation.x = swing * 0.7;
+  } else {
+    ud.leftArm.rotation.x *= 0.85;
+    ud.rightArm.rotation.x *= 0.85;
+    ud.leftLeg.rotation.x *= 0.85;
+    ud.rightLeg.rotation.x *= 0.85;
+  }
+}
+
+// ============ COLLISION (village only) ============
+function resolveCollision(newPos) {
+  if (currentZone === 'village') {
+    const r = 0.4;
+    for (const npc of npcs) {
+      const dx = newPos.x - npc.mesh.position.x;
+      const dz = newPos.z - npc.mesh.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < r + 0.7 && d > 0.001) {
+        const push = (r + 0.7) - d;
+        newPos.x += (dx / d) * push;
+        newPos.z += (dz / d) * push;
+      }
+    }
+  } else {
+    // Dungeon: clamp to room
+    const lim = roomSize - 1;
+    newPos.x = Math.max(-lim, Math.min(lim, newPos.x));
+    newPos.z = Math.max(-lim, Math.min(lim, newPos.z));
+  }
+  return newPos;
+}
+
+// ============ PORTAL CHECK ============
+let portalCooldown = 0;
+
+function checkPortals(dt) {
+  portalCooldown -= dt;
+  if (portalCooldown > 0) return;
+  if (currentZone === 'village') {
+    if (player.mesh.position.distanceTo(new THREE.Vector3(0, 0, 12)) < 2.5) {
+      portalCooldown = 2;
+      enterDungeon(1);
+    }
+  } else if (currentZone === 'dungeon') {
+    if (player.mesh.position.distanceTo(new THREE.Vector3(0, 0, 12)) < 2.5) {
+      portalCooldown = 2;
+      exitDungeon();
+      return;
+    }
+    // Next floor portal only if no enemies alive (or boss dead)
+    const enemiesLeft = enemies.length;
+    if (enemiesLeft === 0 && dungeonFloor < 5) {
+      if (player.mesh.position.distanceTo(new THREE.Vector3(0, 0, -12)) < 2.5) {
+        portalCooldown = 2;
+        // Progress quest
+        if (dungeonFloor === 1 && questState.stage === 1) {
+          questState.stage = 2;
+          showBanner('Этаж 1 зачищен!', false);
+        } else if (dungeonFloor === 3 && questState.stage === 2) {
+          questState.stage = 3;
+          showBanner('Этаж 3 зачищен!', false);
+        }
+        updateQuestLog();
+        enterDungeon(dungeonFloor + 1);
+      }
+    }
+  }
+}
+
+// ============ UPDATE LOOP ============
+let gameTime = 0;
+
+function update(dt) {
+  gameTime += dt;
+  portalCooldown = Math.max(0, portalCooldown - dt);
+
+  // Freeze movement in dialogue
+  const frozen = !!currentDialogue;
+
+  const input = new THREE.Vector3();
+  if (!frozen) {
+    if (keys['KeyW'] || keys['ArrowUp']) input.z -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) input.z += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) input.x -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) input.x += 1;
+    if (joystick.active) { input.x += joystick.x; input.z += joystick.y; }
+  }
+
+  player.isMoving = false;
+  if (input.lengthSq() > 0.01) {
+    player.isMoving = true;
+    if (input.lengthSq() > 1) input.normalize();
+
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    camDir.y = 0; camDir.normalize();
+    const camRight = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
+
+    const moveDir = new THREE.Vector3()
+      .addScaledVector(camDir, -input.z)
+      .addScaledVector(camRight, input.x);
+
+    if (moveDir.lengthSq() > 0.001) {
+      moveDir.normalize();
+      const np = player.mesh.position.clone().addScaledVector(moveDir, player.speed * dt);
+      resolveCollision(np);
+      player.mesh.position.copy(np);
+
+      const tRot = Math.atan2(moveDir.x, moveDir.z);
+      let diff = tRot - player.mesh.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.mesh.rotation.y += diff * Math.min(1, dt * 15);
+    }
+  }
+
+  player.attackCooldown -= dt;
+  player.invuln -= dt;
+  if (!frozen && (attackPressed || keys['Space'])) playerAttack();
+  animatePlayer(dt);
+
+  // Enemies
+  for (const e of enemies) {
+    const to = player.mesh.position.clone().sub(e.mesh.position);
+    to.y = 0;
+    const dist = to.length();
+    e.isMoving = false;
+
+    // Boss summon
+    if (e.isBoss) {
+      e.summonTimer -= dt;
+      if (e.summonTimer <= 0) {
+        e.summonTimer = e.summonInterval;
+        for (let i = 0; i < 2; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sx = e.mesh.position.x + Math.cos(a) * 3;
+          const sz = e.mesh.position.z + Math.sin(a) * 3;
+          if (Math.abs(sx) < roomSize - 2 && Math.abs(sz) < roomSize - 2) {
+            spawnEnemy(sx, sz, 'skeleton', 2);
+          }
+        }
+        spawnBanner('Лич призывает слуг!', true);
+      }
+    }
+
+    if (dist > e.attackRange) {
+      e.isMoving = true;
+      to.normalize();
+      // Stop ranged enemies at attackRange
+      if (!e.ranged || dist > e.attackRange + 0.5) {
+        e.mesh.position.addScaledVector(to, e.speed * dt);
+      }
+      e.mesh.rotation.y = Math.atan2(to.x, to.z);
+    } else {
+      e.attackCooldown -= dt;
+      if (e.attackCooldown <= 0) {
+        e.attackCooldown = e.attackRate;
+        const rArm = e.mesh.userData.rightArm;
+        rArm.rotation.x = -1.2;
+        setTimeout(() => { if (rArm) rArm.rotation.x = 0; }, 150);
+        if (e.ranged) {
+          const origin = e.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+          const target = player.mesh.position.clone().add(new THREE.Vector3(0, 1, 0));
+          spawnProjectile(origin, target, e.damage, e.projColor, e.projSpeed);
+        } else {
+          damagePlayer(e.damage);
+        }
+      }
+    }
+    animateEnemy(e, dt);
+
+    if (e.hitFlash > 0) {
+      e.hitFlash -= dt;
+      const inten = Math.max(0, e.hitFlash * 5);
+      e.mesh.userData.torso.material.emissive = new THREE.Color(0xff0000);
+      e.mesh.userData.torso.material.emissiveIntensity = inten;
+    } else {
+      e.mesh.userData.torso.material.emissiveIntensity = 0;
+    }
+  }
+
+  // Projectiles
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.mesh.position.addScaledVector(p.dir, p.speed * dt);
+    p.life -= dt;
+
+    // Collide with player
+    if (p.mesh.position.distanceTo(player.mesh.position.clone().add(new THREE.Vector3(0, 1, 0))) < 0.9) {
+      damagePlayer(p.damage);
+      removeProjectile(i);
+      continue;
+    }
+    if (p.life <= 0 ||
+        Math.abs(p.mesh.position.x) > roomSize + 3 ||
+        Math.abs(p.mesh.position.z) > roomSize + 3) {
+      removeProjectile(i);
+    }
+  }
+
+  // FX
+  for (let i = attackFx.length - 1; i >= 0; i--) {
+    const fx = attackFx[i];
+    fx.life -= dt;
+    if (fx.life <= 0) {
+      scene.remove(fx.mesh);
+      fx.mesh.geometry.dispose();
+      fx.mesh.material.dispose();
+      attackFx.splice(i, 1);
+    } else {
+      const t = 1 - fx.life / fx.maxLife;
+      fx.mesh.scale.setScalar(1 + t * 1.6);
+      fx.mesh.material.opacity = 1 - t;
+    }
+  }
+
+  updateCamera(dt);
+  updateHUD();
+  updateNpcPrompt();
+  checkPortals(dt);
+  if (currentZone === 'dungeon') updateBossBar();
+}
+
+function spawnBanner(text, danger) {
+  showBanner(text, danger);
+}
+
+// ============ INIT ============
+function initGame() {
+  if (!loadGame()) {
+    // New game defaults
+    inventory.potions = 3;
+    inventory.gold = 20;
+    updatePotionUI();
+    addItem('rusty_sword');
+    const w = inventory.items.find(i => i.defId === 'rusty_sword');
+    if (w) equipItem(w.uid);
+    questState.stage = 0;
+  }
+  applyEquipment();
+  updateHUD();
+  updateQuestLog();
+  updateZoneInfo();
+  updateEquippedUI();
+}
+
+initGame();
+
+// ============ VICTORY ============
+document.getElementById('victory-close').addEventListener('click', () => {
+  document.getElementById('victory-screen').classList.remove('show');
+});
+
+// ============ LOOP ============
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  update(dt);
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// Autosave every 30s
+setInterval(saveGame, 30000);
+</script>
+</body>
+</html>
